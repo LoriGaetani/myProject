@@ -1,1 +1,84 @@
-services: { }
+services:
+  #database for saving keycloak data
+  postgres-kc:
+    image: postgres:15-alpine
+    container_name: postgres-keycloak
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak_user
+      POSTGRES_PASSWORD: keycloak_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_kc_data:/var/lib/postgresql/data
+    networks:
+      - dev-network
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    container_name: keycloak-server
+    command: start-dev
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      # Database configuration for Keycloak. Without this, Keycloak will use an embedded H2 database
+      # that is destroyed when the container is stopped.
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-kc:5432/keycloak
+      KC_DB_USERNAME: keycloak_user
+      KC_DB_PASSWORD: keycloak_password
+      KC_HOSTNAME_STRICT: "false"
+    ports:
+      - "9090:8080"
+    depends_on:
+      - postgres-kc
+    networks:
+      - dev-network
+
+  postgres-backend:
+    image: postgres:15-alpine
+    container_name: postgres-spring
+    environment:
+      POSTGRES_DB: psql_spring
+      POSTGRES_USER: psql_spring
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      # parte esterna : parte interna del container -> l'immagine di postgres salva i dati in questa cartella e non deve cambiare.
+      # la parte esterna è una cartella del nostro pc che viene montata dentro il container, in questo modo i dati non vengono persi quando il container viene distrutto.
+      # ogni container ha il suo file system interno isolato da quello degli altri.
+      - postgres_backend_data:/var/lib/postgresql/data
+    networks:
+      - dev-network
+
+  backend:
+    build: .
+    container_name: spring-backend
+    # IMPORTANTE: Puoi rimuovere il "ports: - 8080:8080" da qui!
+    # Ora il backend è isolato e protetto, ci si accede solo tramite Nginx
+    environment:
+      SPRING_R2DBC_URL: r2dbc:postgresql://postgres-backend:5432/psql_spring
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres-backend:5432/psql_spring
+    depends_on:
+      - postgres-backend
+    networks:
+      - dev-network
+
+  nginx:
+    build: ./nginx
+    container_name: nginx-proxy
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - dev-network
+
+volumes:
+  postgres_kc_data:
+  postgres_backend_data:
+
+networks:
+  dev-network:
+    driver: bridge

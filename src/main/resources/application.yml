@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: myProject
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5432/psql_spring
+    username: psql_spring
+    password: password
+
+  flyway:
+    enabled: true
+    url: jdbc:postgresql://localhost:5432/psql_spring
+    user: psql_spring
+    password: password
+    locations: classpath:db/migration
