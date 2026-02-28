@@ -12,3 +12,10 @@ spring:
     user: psql_spring
     password: password
     locations: classpath:db/migration
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Visto che comunicano internamente alla rete Docker, usa il nome del container:
+          jwk-set-uri: http://keycloak:8080/realms/my-realm/protocol/openid-connect/certs

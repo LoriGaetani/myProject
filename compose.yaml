@@ -75,6 +75,19 @@ services:
     networks:
       - dev-network
 
+  gateway:
+    build: ./gateway
+    container_name: spring-gateway
+    ports:
+      - "8000:8000"
+    depends_on:
+      - backend
+    networks:
+      - dev-network
+    environment:
+      # Prende la variabile dal file .env e la inietta nel container
+      - KEYCLOAK_CLIENT_SECRET=${KEYCLOAK_CLIENT_SECRET}
+
 volumes:
   postgres_kc_data:
   postgres_backend_data:

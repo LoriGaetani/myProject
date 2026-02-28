@@ -1,33 +1,27 @@
-# --- STAGE 1: Build (Compilazione) ---
-FROM eclipse-temurin:21-jdk-alpine AS build
-WORKDIR /app
+# --- STAGE 1: Build con l'immagine ufficiale di Gradle ---
+FROM gradle:8.5-jdk21 AS build
+WORKDIR /workspace
 
-# Copia i file di configurazione di Gradle
-COPY gradlew .
-COPY gradle gradle
-COPY build.gradle.kts .
-COPY settings.gradle.kts .
+# Copiamo tutto il contenuto della cartella del Gateway dentro il container
+COPY . /workspace
 
-# Scarica le dipendenze (sfrutta la cache di Docker per essere più veloce le volte successive)
-RUN ./gradlew dependencies --no-daemon
+# Compiliamo saltando i test per fare più in fretta e forzando IPv4 per evitare blocchi di rete
+RUN gradle build --no-daemon -x test -Djava.net.preferIPv4Stack=true
 
-# Copia il tuo codice sorgente e compila l'applicazione
-COPY src src
-RUN ./gradlew bootJar --no-daemon
-
-# --- STAGE 2: Run (Esecuzione) ---
+# --- STAGE 2: Run (Leggero per la produzione) ---
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# Best practice di sicurezza: crea un utente non-root
+# Sicurezza: utente non-root
 RUN addgroup -S spring && adduser -S spring -G spring
 USER spring
 
-# Prendi SOLO il file .jar compilato dallo Stage 1 e scarta tutto il resto (Gradle, codice sorgente, ecc.)
-COPY --from=build /app/build/libs/*.jar app.jar
+# Copia SOLO il jar generato.
+# Nota: Spring Boot 3 genera un file che finisce per "-SNAPSHOT.jar", usiamo l'asterisco per prenderlo sicuro.
+COPY --from=build /workspace/build/libs/*.jar app.jar
 
-# Esponi la porta (anche se NGINX ci parlerà internamente)
-EXPOSE 8080
+# Esponiamo la porta del Gateway
+EXPOSE 8000
 
-# Comando per avviare l'app
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Avviamo l'applicazione (passiamo anche il parametro della porta per sicurezza assoluta)
+ENTRYPOINT ["java", "-Dserver.port=8000", "-jar", "app.jar"]
